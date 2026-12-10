@@ -1,0 +1,527 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>웹 영화관</title>
+<meta name="claude:search" content="친구들과 같은 영상을 동시에 보면서 채팅하는 웹 영화관 방입니다. 방을 만들거나 코드로 입장하고, 방장이 올린 영상의 재생·일시정지·탐색이 모두에게 동기화됩니다. 어두운 영화관 느낌의 화면이고 왓츠 파티 같은 함께 보기 앱과 비슷합니다.">
+<meta name="color-scheme" content="dark">
+<style>
+:root{--bg:#04050b;--navy:#0a1226;--panel:#0e1733;--panel2:#142046;--line:#1f2b57;--text:#eceefb;--muted:#8c95bf;--p:#8b5cf6;--grad:linear-gradient(135deg,#7c3aed,#3b82f6);--danger:#f43f5e;--ok:#22c55e;
+  color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0}
+body{position:relative;background:radial-gradient(900px 520px at 50% -8%,#18265a 0%,var(--bg) 62%),var(--bg);color:var(--text);overflow:hidden;
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Noto Sans KR','Malgun Gothic','Segoe UI',system-ui,sans-serif}
+.hidden{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+input{font:inherit;color:var(--text)}
+.muted{color:var(--muted)}
+.screen{position:absolute;inset:0;display:flex;flex-direction:column}
+input[type=text]{width:100%;min-height:46px;padding:10px 14px;border-radius:12px;font-size:16px;background:#070c1d;border:1px solid var(--line);outline:0}
+input[type=text]:focus{border-color:var(--p);box-shadow:0 0 0 3px rgba(139,92,246,.25)}
+input.code{letter-spacing:.25em;text-transform:uppercase;text-align:center;font-weight:700}
+.btn{min-height:46px;padding:0 18px;border-radius:12px;font-weight:700;white-space:nowrap}
+.btn.primary{background:var(--grad);box-shadow:0 6px 20px rgba(99,102,241,.35)}
+.btn.ghost{background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.btn.sm{min-height:36px;padding:0 12px;font-size:13px;border-radius:10px}
+.btn:disabled{opacity:.5}
+.link{color:#a78bfa;font-weight:600;padding:2px 6px}
+.icon{width:38px;height:38px;border-radius:10px;font-size:18px}
+.row{display:flex;gap:10px}
+:focus-visible{outline:2px solid var(--p);outline-offset:2px}
+.toasts{position:absolute;left:0;right:0;top:8px;display:flex;flex-direction:column;align-items:center;gap:8px;z-index:50;pointer-events:none;padding:0 12px}
+.toast{pointer-events:auto;cursor:pointer;max-width:480px;padding:11px 16px;border-radius:12px;background:#17214a;border:1px solid var(--line);box-shadow:0 10px 30px rgba(0,0,0,.5);font-size:14px}
+.toast.error{border-color:var(--danger);background:#2a1020}.toast.ok{border-color:var(--ok)}
+.lobby-scroll{flex:1;overflow-y:auto;padding:18px 16px 24px}
+.hero{max-width:960px;margin:0 auto 18px;text-align:center}
+.hero h1{margin:10px 0 4px;font-size:clamp(30px,7vw,46px);letter-spacing:-.02em;font-weight:800}
+.hero p{margin:0;color:var(--muted)}
+.marquee{display:flex;justify-content:center;gap:12px}
+.marquee i{width:12px;height:12px;border-radius:50%;background:#2b3768;animation:blink 2.4s infinite}
+.marquee i:nth-child(odd){animation-delay:1.2s}
+@keyframes blink{0%,100%{background:#2b3768}50%{background:#fbbf24;box-shadow:0 0 12px #fbbf24}}
+@media (prefers-reduced-motion:reduce){.marquee i,.spinner,.bar.ind i{animation:none}}
+.grid{max-width:960px;margin:0 auto;display:grid;gap:14px;grid-template-columns:1fr}
+.card{background:linear-gradient(180deg,var(--panel),var(--navy));border:1px solid var(--line);border-radius:16px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card h2{margin:0;font-size:16px}
+@media(min-width:800px){.grid{grid-template-columns:1fr 1fr}.card.wide{grid-column:1/-1}}
+.rooms{list-style:none;margin:0;padding:0;display:grid;gap:10px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr))}
+.ticket{width:100%;text-align:left;display:flex;border-radius:12px;overflow:hidden;background:var(--panel2);border:1px solid var(--line)}
+.ticket .main{flex:1;min-width:0;padding:12px 14px}
+.ticket .name{font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ticket .sub{font-size:12px;color:var(--muted)}
+.ticket .stub{width:84px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-left:2px dashed #34428a;background:rgba(124,58,237,.12);font-size:12px;color:var(--muted)}
+.ticket .stub b{font-size:17px;color:var(--text);letter-spacing:.08em}
+.empty{margin:0;color:var(--muted);text-align:center;padding:14px 0}
+.topbar{display:flex;align-items:center;gap:12px;flex:none;padding:8px 12px;background:rgba(6,10,24,.92);border-bottom:1px solid var(--line)}
+.title{flex:1;min-width:0}.title h2{margin:0;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.codeline{font-size:12px;color:var(--muted)}.codeline b{color:var(--text);letter-spacing:.12em}
+.room-body{flex:1;min-height:0;display:flex;flex-direction:column}
+.stage{flex:none}
+.screen-wrap{position:relative;width:100%;aspect-ratio:16/9;max-height:42vh;background:#000;overflow:hidden;box-shadow:0 14px 60px rgba(99,102,241,.22)}
+.screen-wrap video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#000}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;text-align:center;background:rgba(4,6,14,.82);z-index:2}
+.ov p{margin:0}.ov .big{font-size:20px;font-weight:800}
+.ov.tap{background:rgba(4,6,14,.55);cursor:pointer}
+.play-circle{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font-size:26px;padding-left:5px;background:var(--grad);box-shadow:0 0 40px rgba(139,92,246,.6)}
+.bar{height:8px;border-radius:99px;background:#18224a;overflow:hidden;position:relative}
+.bar i{position:absolute;left:0;top:0;bottom:0;width:0;background:var(--grad)}
+.bar.big{width:min(320px,80%);height:10px}
+.bar.ind i{width:35%;animation:slide 1.2s ease-in-out infinite alternate}
+@keyframes slide{to{left:65%}}
+.bar.seek i.buf{background:#33427f}
+.nowbar{display:flex;align-items:center;gap:10px;padding:8px 12px;min-height:46px}
+.now{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:13px;color:var(--muted)}
+.gbar{display:flex;align-items:center;gap:8px;padding:0 8px 6px 12px}.gbar .bar{flex:1}
+.time{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;min-width:34px;text-align:center}
+.side{flex:1;min-height:0;display:flex;flex-direction:column;border-top:1px solid var(--line)}
+.users{flex:none;display:flex;align-items:center;gap:8px;overflow-x:auto;padding:8px 12px;border-bottom:1px solid var(--line);scrollbar-width:none}
+.users .label{flex:none;font-size:12px;color:var(--muted)}
+.chip{flex:none;display:flex;align-items:center;gap:5px;padding:5px 11px;border-radius:99px;font-size:13px;background:var(--panel2);border:1px solid var(--line)}
+.chip.host{border-color:#a78bfa;background:rgba(139,92,246,.18)}.chip em{font-style:normal;color:var(--muted);font-size:12px}
+.chat{flex:1;min-height:0;display:flex;flex-direction:column}
+.msgs{flex:1;min-height:0;overflow-y:auto;list-style:none;margin:0;padding:10px 12px;display:flex;flex-direction:column;gap:9px}
+.msg{max-width:86%;align-self:flex-start}.msg.mine{align-self:flex-end}
+.msg .meta{display:flex;gap:6px;align-items:baseline;font-size:12px;color:var(--muted);margin-bottom:2px}
+.msg.mine .meta{justify-content:flex-end}.msg .nick{font-weight:700;color:var(--text)}
+.badge{font-size:10px;font-weight:700;padding:1px 6px;border-radius:99px;background:var(--grad);color:#fff}
+.bubble{padding:8px 12px;border-radius:4px 14px 14px 14px;background:var(--panel2);border:1px solid var(--line);word-break:break-word;white-space:pre-wrap}
+.msg.mine .bubble{border-radius:14px 4px 14px 14px;background:#1d2f6f;border-color:#2c4399}
+.msg.host .bubble{border-color:#8b5cf6}
+.chat-form{flex:none;display:flex;gap:8px;padding:8px 12px;border-top:1px solid var(--line);background:rgba(6,10,24,.92)}
+.chat-form .icon{flex:none;width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--line)}
+.chat-form .icon.on{background:var(--grad);border-color:transparent;box-shadow:0 0 18px rgba(139,92,246,.55)}
+.chat-form .icon.muted{background:#3a1424;border-color:var(--danger)}
+.chat-form .icon:disabled{opacity:.5}
+.voice-toggle{flex:none;display:flex;align-items:center;gap:8px;height:46px;padding:0 12px 0 10px;border-radius:99px;font-weight:700;font-size:13px;background:rgba(255,255,255,.06);border:1px solid var(--line);white-space:nowrap}
+.voice-toggle .dot{width:30px;height:18px;border-radius:99px;background:#2b3768;position:relative}
+.voice-toggle .dot::after{content:'';position:absolute;top:2px;left:2px;width:14px;height:14px;border-radius:50%;background:#aab3dd}
+.voice-toggle.on{border-color:transparent;background:var(--grad);box-shadow:0 0 18px rgba(139,92,246,.55)}
+.voice-toggle.on .dot{background:rgba(255,255,255,.35)}
+.voice-toggle.on .dot::after{left:14px;background:#fff}
+.voice-toggle:disabled{opacity:.5}
+@media(orientation:landscape) and (min-width:640px){
+ .room-body{flex-direction:row;gap:14px;padding:14px}
+ .stage{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:center}
+ .screen-wrap{max-height:calc(100vh - 190px);border-radius:14px;border:1px solid var(--line)}
+ .side{flex:none;width:clamp(260px,32vw,380px);border:1px solid var(--line);border-radius:16px;background:linear-gradient(180deg,var(--panel),var(--navy));overflow:hidden}
+ .users{flex-wrap:wrap;max-height:112px;overflow-y:auto}}
+</style>
+</head>
+<body>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<section id="lobby" class="screen">
+ <div class="lobby-scroll">
+  <header class="hero"><div class="marquee" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+   <h1>웹 영화관</h1><p>각자 다른 곳에서, 같은 장면을 같은 순간에.</p></header>
+  <div class="grid">
+   <div class="card"><h2>내 닉네임</h2><input id="nick" type="text" maxlength="12" autocomplete="off" placeholder="닉네임 (최대 12자)"></div>
+   <div class="card"><h2>방 만들기</h2><input id="roomName" type="text" maxlength="24" autocomplete="off" placeholder="방 이름 (비워 두면 자동 생성)">
+    <button id="createBtn" class="btn primary" disabled>방 만들고 방장 되기</button></div>
+   <div class="card"><h2>방 코드로 입장</h2><div class="row"><input id="codeIn" type="text" maxlength="6" autocomplete="off" class="code" placeholder="코드 5자리"><button id="joinBtn" class="btn primary" disabled>입장</button></div></div>
+   <div class="card wide"><h2>지금 열린 방 <span id="rc" class="muted"></span></h2><ul id="roomList" class="rooms"></ul>
+    <p id="roomEmpty" class="empty">연결 중이에요…</p></div>
+  </div>
+ </div>
+</section>
+
+<section id="room" class="screen hidden">
+ <header class="topbar"><button id="leaveBtn" class="btn ghost sm">← 나가기</button>
+  <div class="title"><h2 id="roomTitle"></h2><div class="codeline">코드 <b id="roomCode"></b> <button id="copyBtn" class="link">복사</button></div></div></header>
+ <div class="room-body">
+  <div class="stage">
+   <div id="wrap" class="screen-wrap">
+    <video id="video" playsinline preload="auto" disablePictureInPicture controlsList="nodownload noplaybackrate"></video>
+    <div id="ovEmpty" class="ov"><p id="emptyText"></p><button id="emptyPick" class="btn primary hidden">영상 선택하기</button></div>
+    <div id="ovUp" class="ov hidden"><p id="upTitle"></p><div id="upBar" class="bar big ind"><i></i></div><p id="upInfo" class="muted"></p></div>
+    <div id="ovTap" class="ov tap hidden"><div class="play-circle">▶</div><p>화면을 탭하면 함께 시청이 시작돼요</p></div>
+    <div id="ovEnd" class="ov hidden"><p class="big">상영이 끝났어요</p><p class="muted">방장이 다시 재생하면 함께 볼 수 있어요.</p></div>
+   </div>
+   <div class="nowbar"><span id="nowName" class="now">상영 중인 영상이 없어요</span><button id="pickBtn" class="btn primary sm hidden">영상 선택</button></div>
+   <div id="gbar" class="gbar hidden"><span id="gTime" class="time">0:00</span><div class="bar seek"><i id="gBuf" class="buf"></i><i id="gPos"></i></div><span id="gDur" class="time">0:00</span>
+    <button id="gMute" class="icon" aria-label="소리 켜기/끄기">🔊</button><button id="gFull" class="icon" aria-label="전체 화면">⛶</button></div>
+   <input id="file" type="file" accept="video/*" hidden>
+  </div>
+  <aside class="side"><div class="users" id="users"></div>
+   <div class="chat"><ul id="msgs" class="msgs"></ul>
+    <form id="chatForm" class="chat-form" autocomplete="off"><button id="voiceBtn" class="voice-toggle" type="button" role="switch" aria-checked="false" aria-label="음성채팅 켜기/끄기"><span class="dot"></span><span id="voiceLbl">음성 OFF</span></button><input id="chatIn" type="text" maxlength="300" placeholder="메시지를 입력하세요" enterkeyhint="send"><button id="sendBtn" class="btn primary" type="submit">전송</button></form></div></aside>
+ </div>
+</section>
+
+<script>
+(() => {
+'use strict';
+const $ = (id) => document.getElementById(id);
+const v = $('video');
+const CHUNK = 30 * 1024 * 1024, MAX_BYTES = 300 * 1024 * 1024;   // 30MB 조각으로 나눠 올림, 최대 300MB
+const FIX_SHORT_SIDE = 720;
+const S = { db: null, rt: null, assets: null, uid: Math.random().toString(36).slice(2, 10), code: null, doc: null, rev: -1, remote: null,
+  rooms: [], peers: [], unsubs: [], vidId: null, uploading: false, nick: '' };
+S.loadTok = 0; S.local = null; S.blobUrl = null;
+const isHost = () => !!S.doc && S.doc.hostId === S.uid;
+const show = (n, on) => n.classList.toggle('hidden', !on);
+const fmt = (s) => { s = Math.max(0, Math.floor(isFinite(s) ? s : 0)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = String(s % 60).padStart(2, '0'); return h ? `${h}:${String(m).padStart(2, '0')}:${x}` : `${m}:${x}`; };
+const mb = (b) => (b / 1048576).toFixed(1) + 'MB';
+function toast(t, type = '') { const d = document.createElement('div'); d.className = 'toast ' + type; d.textContent = t; d.addEventListener('click', () => d.remove()); $('toasts').appendChild(d); setTimeout(() => d.remove(), type === 'error' ? 5000 : 3000); }
+const fail = (e, fallback) => toast((e && e.message) || fallback || '문제가 생겼어요. 잠시 후 다시 시도해 주세요.', 'error');
+
+try { S.nick = localStorage.getItem('wc_nick') || ''; } catch {}
+$('nick').value = S.nick || '관객' + Math.floor(1000 + Math.random() * 9000);
+const getNick = () => { const n = $('nick').value.trim(); if (!n) { toast('닉네임을 입력해 주세요.', 'error'); $('nick').focus(); return null; } S.nick = n; try { localStorage.setItem('wc_nick', n); } catch {} return n; };
+
+/* ---- 연결 (db / room / assets 는 준비되는 대로 켜짐) ---- */
+claude.use('db').then((db) => {
+  if (!db) { $('roomEmpty').textContent = '이 페이지에서는 방 기능을 쓸 수 없어요. claude.ai에 로그인한 상태에서 열어 주세요.'; return; }
+  S.db = db; $('createBtn').disabled = false; $('joinBtn').disabled = false; watchRooms();
+});
+claude.use('room').then((r) => { S.rt = r; });
+claude.use('assets').then((a) => { S.assets = a; });
+
+function watchRooms() {
+  S.db.collection('cinema').onSnapshot((snap) => { S.rooms = snap.docs.map((d) => ({ code: d.id, ...d.data() })); renderRooms(); },
+    () => { $('roomEmpty').textContent = '방 목록을 불러오지 못했어요.'; });
+  setInterval(renderRooms, 10000);
+}
+function renderRooms() {
+  const list = S.rooms.filter((r) => Date.now() - (r.beat || 0) < 60000);
+  const ul = $('roomList'); ul.textContent = '';
+  $('rc').textContent = list.length ? `(${list.length})` : '';
+  $('roomEmpty').textContent = '열린 방이 없어요. 첫 번째 방을 만들어 보세요.';
+  show($('roomEmpty'), !list.length);
+  for (const r of list) {
+    const li = document.createElement('li'), b = document.createElement('button'); b.className = 'ticket';
+    const main = document.createElement('div'); main.className = 'main';
+    const nm = document.createElement('div'); nm.className = 'name'; nm.textContent = r.name;
+    const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = `방장 ${r.hostNick}${r.video ? ' · 영상 준비됨' : ''}`;
+    main.append(nm, sub);
+    const stub = document.createElement('div'); stub.className = 'stub'; const c = document.createElement('b'); c.textContent = r.code; stub.append('입장', c);
+    b.append(main, stub); b.onclick = () => enter(r.code); li.appendChild(b); ul.appendChild(li);
+  }
+}
+
+/* ---- 방 만들기 / 입장 / 나가기 ---- */
+$('createBtn').onclick = async () => {
+  const nick = getNick(); if (!nick) return;
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; let code = '';
+  for (let i = 0; i < 5; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  try {
+    await S.db.doc('cinema/' + code).set({ name: $('roomName').value.trim() || `${nick}의 영화관`, hostId: S.uid, hostNick: nick, beat: Date.now(), video: null,
+      state: { playing: false, pos: 0, ended: false }, rev: 0 });
+    enter(code);
+  } catch (e) { fail(e, '방을 만들지 못했어요. 이 페이지의 편집 권한이 필요할 수 있어요.'); }
+};
+$('joinBtn').onclick = () => { const c = $('codeIn').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''); if (c.length < 4) return toast('방 코드를 입력해 주세요.', 'error'); enter(c); };
+$('codeIn').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('joinBtn').click(); });
+
+async function enter(code) {
+  const nick = getNick(); if (!nick) return;
+  let snap;
+  try { snap = await S.db.doc('cinema/' + code).get(); } catch (e) { return fail(e); }
+  if (!snap.exists) return toast('방을 찾을 수 없어요. 코드를 다시 확인해 주세요.', 'error');
+  S.code = code; S.rev = -1; S.doc = null; S.vidId = null; S.remote = null;
+  $('roomCode').textContent = code; $('msgs').textContent = '';
+  show($('lobby'), false); show($('room'), true);
+  S.unsubs.push(S.db.doc('cinema/' + code).onSnapshot(onDoc, (e) => fail(e)));
+  S.unsubs.push(S.db.collection(`cinema/${code}/chat`).orderBy('ts', 'desc').limit(80).onSnapshot((s) => renderChat(s.docs.map((d) => d.data()).reverse()), () => {}));
+  if (S.rt) {
+    try {
+      S.rtRoom = await S.rt.join(code);
+      S.rtRoom.on('hb', onHb);
+      S.rtRoom.on('rtc', (m) => onRtc(m.data));
+      S.rtRoom.onPeers((ch) => { S.peers = ch.peers; renderUsers(); onPeersVoice(); checkHost(); });
+      setPresence();
+    } catch { toast('실시간 접속 연결이 불안정해요. 영상 동기화가 늦을 수 있어요.', 'error'); }
+  } else toast('실시간 기능을 사용할 수 없어 동기화가 늦을 수 있어요.', 'error');
+}
+
+const others = () => S.peers.map((p) => p.presence || {}).filter((u) => u.uid && u.uid !== S.uid);
+async function leave() {
+  if (!S.code) return;
+  stopVoice(true);
+  const wasHost = isHost(), code = S.code, rest = others();
+  S.code = null;
+  S.unsubs.forEach((u) => { try { u(); } catch {} }); S.unsubs = [];
+  try { if (S.rtRoom) await S.rtRoom.leave(); } catch {} S.rtRoom = null; S.peers = [];
+  try {
+    if (!rest.length) await S.db.doc('cinema/' + code).delete();                       // 아무도 없으면 방 삭제
+    else if (wasHost) await S.db.doc('cinema/' + code).update({ hostId: rest[0].uid, hostNick: rest[0].nick || '', beat: Date.now() });   // 방장 이전
+  } catch {}
+  v.pause(); v.removeAttribute('src'); v.load();
+  S.doc = null; S.vidId = null; S.remote = null;
+  show($('room'), false); show($('lobby'), true);
+}
+$('leaveBtn').onclick = () => { if (isHost() && others().length && !confirm('나가면 방장 권한이 다른 사람에게 넘어가요. 나갈까요?')) return; leave(); };
+window.addEventListener('pagehide', () => { if (S.code) leave(); });
+$('copyBtn').onclick = async () => { try { await navigator.clipboard.writeText(S.code); toast('방 코드를 복사했어요.', 'ok'); } catch { toast('코드: ' + S.code); } };
+
+/* ---- 방 상태 반영 ---- */
+function onDoc(snap) {
+  if (!snap.exists) { if (S.code) { toast('방이 닫혔어요.', 'error'); leave(); } return; }
+  const d = snap.data(); S.doc = d;
+  $('roomTitle').textContent = d.name; document.title = d.name + ' · 웹 영화관';
+  const host = isHost();
+  v.controls = host; show($('pickBtn'), host); show($('emptyPick'), host); show($('gbar'), !host);
+  $('emptyText').textContent = host ? '상영할 영상을 선택하세요. (최대 300MB)' : '방장이 영상을 고르는 중이에요…';
+  renderUsers();
+  if (d.video && d.video.id !== S.vidId) {
+    S.vidId = d.video.id; loadVideo(d.video);
+  } else if (!d.video && S.vidId) { S.vidId = null; v.removeAttribute('src'); v.load(); show($('ovEmpty'), !S.uploading); $('nowName').textContent = '상영 중인 영상이 없어요'; }
+  else if (!d.video) show($('ovEmpty'), !S.uploading);
+  if (!host && d.rev !== S.rev) { S.rev = d.rev; S.remote = { ...d.state, recv: Date.now() }; applyRemote(true); }
+}
+
+/* ---- 영상 선택 / 업로드 ---- */
+$('pickBtn').onclick = $('emptyPick').onclick = () => $('file').click();
+$('file').addEventListener('change', () => { const f = $('file').files[0]; $('file').value = ''; if (f) upload(f); });
+function probe(f) {
+  return new Promise((res, rej) => {
+    const t = document.createElement('video'), u = URL.createObjectURL(f); t.preload = 'metadata'; t.muted = true;
+    t.onloadedmetadata = () => { res({ dur: t.duration, w: t.videoWidth, h: t.videoHeight }); URL.revokeObjectURL(u); };
+    t.onerror = () => { URL.revokeObjectURL(u); rej(new Error('이 기기에서 읽을 수 없는 영상이에요. mp4(H.264) 파일을 권장해요.')); };
+    t.src = u;
+  });
+}
+async function upload(f) {
+  if (!isHost()) return toast('방장만 영상을 선택할 수 있어요.', 'error');
+  if (S.uploading) return;
+  if (!S.assets) return toast('영상 올리기 권한이 없어요. 이 페이지의 편집(기여자 이상) 권한이 필요해요.', 'error');
+  if (!/^video\//.test(f.type) && !/\.(mp4|m4v|mov|webm|mkv)$/i.test(f.name)) return toast('동영상 파일만 선택할 수 있어요.', 'error');
+  if (f.size > MAX_BYTES) return toast(`파일이 너무 커요. 최대 300MB까지 가능해요. (선택한 파일: ${mb(f.size)})`, 'error');
+  let info; try { info = await probe(f); } catch (e) { return fail(e); }
+  if (Math.min(info.w, info.h) > FIX_SHORT_SIDE)
+    return toast(`화질은 항상 720p로 고정돼요. 이 영상은 ${info.w}×${info.h}라서, 720p 이하로 변환한 파일을 올려 주세요.`, 'error');
+  S.uploading = true; v.pause();
+  show($('ovEmpty'), false); show($('ovUp'), true); upUi(0, `“${f.name}” 올리는 중`, mb(f.size));
+  const ids = [], old = (S.doc && S.doc.video && S.doc.video.chunks) || [];
+  try {
+    try { const u = (await S.assets.list()).usage; if (u.bytes + f.size > u.maxBytes) throw new Error(`저장 공간이 부족해요. 남은 공간: ${mb(Math.max(0, u.maxBytes - u.bytes))}`); }
+    catch (e) { if (/저장 공간/.test(e.message)) throw e; }
+    const n = Math.ceil(f.size / CHUNK);
+    for (let i = 0; i < n; i++) {
+      upUi(i / n * 100, `“${f.name}” 올리는 중 (${i + 1}/${n})`, `${mb(Math.min(f.size, i * CHUNK))} / ${mb(f.size)}`);
+      const r = await S.assets.upload(f.slice(i * CHUNK, (i + 1) * CHUNK), { type: 'video/mp4' });
+      ids.push(r.id);
+    }
+    S.local = { id: ids[0], url: URL.createObjectURL(f) };
+    S.rev++;
+    await S.db.doc('cinema/' + S.code).update({ video: { id: ids[0], chunks: ids, name: f.name, size: f.size, h: info.h, mime: f.type || 'video/mp4' }, state: { playing: false, pos: 0, ended: false }, rev: S.rev });
+    old.forEach(delAsset);
+    toast('영상이 준비됐어요. 재생하면 모두에게 함께 재생돼요.', 'ok');
+  } catch (e) { ids.forEach(delAsset); fail(e, '영상을 올리지 못했어요. 파일 형식이나 권한을 확인해 주세요.'); show($('ovEmpty'), !S.vidId); }
+  S.uploading = false; show($('ovUp'), false);
+}
+const delAsset = (id) => { try { Promise.resolve(S.assets.delete(id)).catch(() => {}); } catch {} };
+function upUi(pct, title, info) {
+  const b = $('upBar'); b.classList.remove('ind'); b.firstElementChild.style.width = pct + '%';
+  $('upTitle').textContent = title; $('upInfo').textContent = info;
+}
+async function loadVideo(video) {   // 조각을 내려받아 합친 뒤 재생 (방장은 자신의 파일을 바로 사용)
+  const tok = ++S.loadTok;
+  v.pause(); v.removeAttribute('src'); show($('ovEnd'), false); show($('ovEmpty'), false);
+  $('nowName').textContent = '🎞 ' + video.name;
+  if (S.local && S.local.id === video.id) { v.src = S.local.url; v.load(); show($('ovUp'), false); return; }
+  const ids = video.chunks || [video.id];
+  show($('ovUp'), true);
+  try {
+    const parts = [];
+    for (let i = 0; i < ids.length; i++) {
+      upUi(i / ids.length * 100, '영화를 내려받는 중이에요', `${i + 1}/${ids.length} · 전체 ${mb(video.size)}`);
+      const r = await fetch('/_blob/' + ids[i]);
+      if (!r.ok) throw new Error('영상 조각을 받지 못했어요.');
+      parts.push(await r.blob());
+      if (tok !== S.loadTok) return;
+    }
+    const url = URL.createObjectURL(new Blob(parts, { type: video.mime || 'video/mp4' }));
+    if (S.blobUrl) URL.revokeObjectURL(S.blobUrl);
+    S.blobUrl = url; v.src = url; v.load();
+  } catch (e) { if (tok === S.loadTok) fail(e, '영상을 내려받지 못했어요. 새로고침 후 다시 입장해 주세요.'); }
+  if (tok === S.loadTok) show($('ovUp'), false);
+}
+
+/* ---- 재생 동기화 ---- */
+const targetPos = (s) => Math.max(0, s.pos + (s.playing ? (Date.now() - s.recv) / 1000 : 0));
+function applyRemote(force) {
+  if (isHost() || !S.remote || !v.getAttribute('src') || v.readyState < 1) return;
+  const s = S.remote;
+  if (s.ended) { v.pause(); show($('ovEnd'), true); show($('ovTap'), false); if (isFinite(v.duration)) v.currentTime = v.duration; return; }
+  show($('ovEnd'), false);
+  const tp = targetPos(s), diff = v.currentTime - tp;
+  if (s.playing) {
+    if (isFinite(v.duration) && tp >= v.duration - 0.1) return;
+    if (force || Math.abs(diff) > 0.7) { v.currentTime = tp; v.playbackRate = 1; }
+    else v.playbackRate = Math.abs(diff) > 0.2 ? (diff > 0 ? 0.95 : 1.05) : 1;
+    if (v.paused && !v.ended) { const p = v.play(); if (p && p.then) p.then(() => show($('ovTap'), false)).catch((e) => { if (e && e.name === 'NotAllowedError') show($('ovTap'), true); }); }
+  } else { v.playbackRate = 1; if (!v.paused) v.pause(); if (force || Math.abs(diff) > 0.15) v.currentTime = tp; show($('ovTap'), false); }
+}
+function onHb(m) {
+  if (isHost() || !S.doc || !m.data || m.data.uid !== S.doc.hostId) return;
+  S.remote = { playing: !!m.data.playing, pos: Number(m.data.pos) || 0, ended: !!m.data.ended, recv: Date.now() }; applyRemote(false);
+}
+setInterval(() => { if (!isHost()) applyRemote(false); }, 1000);
+v.addEventListener('loadedmetadata', () => { $('gDur').textContent = fmt(v.duration); applyRemote(true); });
+$('ovTap').addEventListener('click', () => applyRemote(true));
+document.addEventListener('pointerdown', () => { if (S.code && !isHost()) applyRemote(false); }, { passive: true });
+
+function cur() { return { playing: !v.paused && !v.ended, pos: v.ended && isFinite(v.duration) ? v.duration : v.currentTime, ended: v.ended }; }
+function hostWrite() {   // 상태 변경은 문서에 저장(늦게 들어온 사람용) + 즉시 하트비트
+  if (!isHost() || !S.doc || !S.doc.video) return;
+  S.rev++; const st = cur();
+  S.db.doc('cinema/' + S.code).update({ state: st, rev: S.rev }).catch((e) => fail(e));
+  beat();
+}
+function beat() { if (isHost() && S.rtRoom && S.doc && S.doc.video) S.rtRoom.emit('hb', { uid: S.uid, ...cur() }).catch(() => {}); }
+v.addEventListener('play', () => { show($('ovEnd'), false); hostWrite(); });
+v.addEventListener('pause', () => { if (!v.ended) hostWrite(); });
+v.addEventListener('seeked', () => { show($('ovEnd'), false); hostWrite(); });
+v.addEventListener('ended', () => { if (isHost()) show($('ovEnd'), true); hostWrite(); });
+setInterval(() => { if (isHost() && !v.paused) beat(); }, 2000);
+setInterval(() => { if (isHost() && S.code) S.db.doc('cinema/' + S.code).update({ beat: Date.now() }).catch(() => {}); }, 20000);
+setInterval(() => { if (isHost() && S.code && v.paused) beat(); }, 5000);
+
+function bar() {
+  if (isHost()) return; const d = v.duration; $('gTime').textContent = fmt(v.currentTime); $('gDur').textContent = fmt(d);
+  if (isFinite(d) && d > 0) { $('gPos').style.width = v.currentTime / d * 100 + '%'; let be = 0;
+    for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + .5) be = Math.max(be, v.buffered.end(i)); $('gBuf').style.width = be / d * 100 + '%'; }
+}
+['timeupdate', 'progress', 'durationchange'].forEach((e) => v.addEventListener(e, bar));
+v.addEventListener('error', () => { if (v.getAttribute('src')) toast('이 기기에서 영상을 재생할 수 없어요. (지원하지 않는 형식일 수 있어요)', 'error'); });
+$('gMute').onclick = () => { v.muted = !v.muted; $('gMute').textContent = v.muted ? '🔇' : '🔊'; };
+$('gFull').onclick = () => { const w = $('wrap'); if (document.fullscreenElement) return document.exitFullscreen(); if (w.requestFullscreen) w.requestFullscreen().catch(() => {}); else if (v.webkitEnterFullscreen) v.webkitEnterFullscreen(); };
+
+/* ---- 접속자 / 채팅 ---- */
+function renderUsers() {
+  const box = $('users'); box.textContent = '';
+  const seen = new Set(), list = [];
+  for (const p of S.peers) { const u = p.presence || {}; if (!u.uid || seen.has(u.uid)) continue; seen.add(u.uid); list.push(u); }
+  if (S.doc && !seen.has(S.uid)) list.push({ uid: S.uid, nick: S.nick });
+  list.sort((a, b) => (b.uid === S.doc?.hostId) - (a.uid === S.doc?.hostId));
+  const lb = document.createElement('span'); lb.className = 'label'; lb.textContent = `접속자 ${list.length}`; box.appendChild(lb);
+  for (const u of list) {
+    const c = document.createElement('span'), h = u.uid === S.doc?.hostId; c.className = 'chip' + (h ? ' host' : '');
+    c.append((u.voice ? (u.muted ? '🔇 ' : '🎙 ') : '') + (h ? '👑 ' : '') + String(u.nick || '관객').slice(0, 12));
+    if (u.uid === S.uid) { const e = document.createElement('em'); e.textContent = '나'; c.appendChild(e); }
+    box.appendChild(c);
+  }
+}
+function renderChat(list) {
+  const box = $('msgs'), near = box.scrollHeight - box.scrollTop - box.clientHeight < 80; box.textContent = '';
+  for (const m of list) {
+    const li = document.createElement('li'); li.className = 'msg' + (m.uid === S.uid ? ' mine' : '') + (m.host ? ' host' : '');
+    const meta = document.createElement('div'); meta.className = 'meta';
+    const n = document.createElement('span'); n.className = 'nick'; n.textContent = String(m.nick || '').slice(0, 12); meta.appendChild(n);
+    if (m.host) { const b = document.createElement('span'); b.className = 'badge'; b.textContent = '방장'; meta.appendChild(b); }
+    const t = document.createElement('time'); t.textContent = new Date(m.ts).toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false }); meta.appendChild(t);
+    const bub = document.createElement('div'); bub.className = 'bubble'; bub.textContent = String(m.text || '').slice(0, 300);
+    li.append(meta, bub); box.appendChild(li);
+  }
+  if (near || list.length && list[list.length - 1].uid === S.uid) box.scrollTop = box.scrollHeight;
+}
+$('chatForm').addEventListener('submit', (e) => {
+  e.preventDefault(); const text = $('chatIn').value.trim(); if (!text || !S.code) return;
+  $('chatIn').value = ''; $('chatIn').focus();
+  S.db.collection(`cinema/${S.code}/chat`).add({ uid: S.uid, nick: S.nick, text, ts: Date.now(), host: isHost() }).catch((err) => { $('chatIn').value = text; fail(err, '메시지를 보내지 못했어요.'); });
+});
+$('sendBtn').addEventListener('mousedown', (e) => e.preventDefault());
+
+/* ---- 음성채팅 (마이크 권한은 버튼을 눌렀을 때만 요청) ---- */
+const V = { on: false, stream: null, pcs: new Map(), pending: new Map(), audios: new Map(), muted: false };
+const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
+const setPresence = () => { if (S.rtRoom) S.rtRoom.presence({ nick: S.nick, uid: S.uid, voice: V.on, muted: V.muted }); };
+const sig = (to, data) => S.rtRoom && S.rtRoom.emit('rtc', { from: S.uid, to, ...data }).catch(() => {});
+const voicePeers = () => S.peers.map((p) => p.presence || {}).filter((u) => u.voice && u.uid && u.uid !== S.uid);
+
+$('voiceBtn').onclick = () => { if (V.on) stopVoice(false); else startVoice(); };
+async function startVoice() {
+  if (!S.code || V.on || $('voiceBtn').disabled) return;
+  if (!S.rtRoom) return toast('실시간 연결이 없어 음성채팅을 쓸 수 없어요.', 'error');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || typeof RTCPeerConnection === 'undefined')
+    return toast('이 브라우저에서는 음성채팅을 지원하지 않아요.', 'error');
+  $('voiceBtn').disabled = true; let stream;
+  try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }, video: false }); }
+  catch (e) {
+    $('voiceBtn').disabled = false; const n = e && e.name;
+    toast(n === 'NotAllowedError' || n === 'SecurityError' ? '마이크를 쓸 수 없어요. 권한을 허용했는지 확인하고, 이 미리보기 화면에서 막혀 있다면 아티팩트를 새 탭으로 열어 다시 눌러 주세요.'
+      : n === 'NotFoundError' ? '사용할 수 있는 마이크를 찾지 못했어요.' : '마이크를 켜지 못했어요. 다른 앱이 쓰고 있는지 확인해 주세요.', 'error');
+    return;
+  }
+  $('voiceBtn').disabled = false;
+  if (!S.code) { stream.getTracks().forEach((t) => t.stop()); return; }
+  V.stream = stream; V.on = true; V.muted = false; voiceUi(); setPresence();
+  onPeersVoice();
+  toast('음성채팅 ON — 다시 누르면 꺼져요.', 'ok');
+}
+function stopVoice(silent) {
+  if (!V.on && !V.stream) return;
+  if (V.stream) V.stream.getTracks().forEach((t) => t.stop());
+  [...V.pcs.keys()].forEach(closePeer); V.stream = null; V.on = false; V.muted = false; V.pending.clear();
+  voiceUi(); if (!silent) setPresence();
+}
+function voiceUi() {
+  const b = $('voiceBtn'); b.classList.toggle('on', V.on); b.setAttribute('aria-checked', String(V.on));
+  $('voiceLbl').textContent = V.on ? '음성 ON' : '음성 OFF';
+}
+let hostTimer = null;
+function checkHost() {
+  clearTimeout(hostTimer);
+  if (!S.doc || !S.code || isHost()) return;
+  const ids = () => S.peers.map((p) => p.presence && p.presence.uid).filter(Boolean);
+  if (!ids().length || ids().includes(S.doc.hostId)) return;
+  hostTimer = setTimeout(() => {
+    const now = ids().sort();
+    if (S.code && S.doc && !now.includes(S.doc.hostId) && now[0] === S.uid)
+      S.db.doc('cinema/' + S.code).update({ hostId: S.uid, hostNick: S.nick, beat: Date.now() }).catch(() => {});
+  }, 6000);
+}
+function onPeersVoice() {
+  if (!V.on) return; const list = voicePeers(), live = new Set(list.map((u) => u.uid));
+  for (const id of [...V.pcs.keys()]) if (!live.has(id)) closePeer(id);
+  for (const u of list) if (!V.pcs.has(u.uid) && S.uid > u.uid) callPeer(u.uid);   // 서로 동시에 걸지 않도록 uid가 큰 쪽이 먼저 연결
+}
+function makePc(id) {
+  const pc = new RTCPeerConnection(ICE); V.pcs.set(id, pc);
+  V.stream.getTracks().forEach((t) => pc.addTrack(t, V.stream));
+  pc.onicecandidate = (e) => { if (e.candidate) sig(id, { candidate: e.candidate }); };
+  pc.ontrack = (e) => {
+    let a = V.audios.get(id);
+    if (!a) { a = document.createElement('audio'); a.autoplay = true; a.setAttribute('playsinline', ''); document.body.appendChild(a); V.audios.set(id, a); }
+    a.srcObject = e.streams[0]; a.play().catch(() => {});
+  };
+  pc.onconnectionstatechange = () => { if (pc.connectionState === 'failed') closePeer(id); };
+  return pc;
+}
+function closePeer(id) {
+  const pc = V.pcs.get(id);
+  if (pc) { pc.onicecandidate = pc.ontrack = pc.onconnectionstatechange = null; try { pc.close(); } catch {} V.pcs.delete(id); }
+  const a = V.audios.get(id); if (a) { a.srcObject = null; a.remove(); V.audios.delete(id); }
+  V.pending.delete(id);
+}
+async function callPeer(id) {
+  try { const pc = makePc(id); await pc.setLocalDescription(await pc.createOffer()); sig(id, { sdp: pc.localDescription }); }
+  catch { closePeer(id); }
+}
+async function flushIce(id, pc) { for (const c of V.pending.get(id) || []) { try { await pc.addIceCandidate(c); } catch {} } V.pending.delete(id); }
+async function onRtc(d) {
+  if (!V.on || !d || d.to !== S.uid || !d.from) return;
+  const from = d.from;
+  try {
+    if (d.sdp && d.sdp.type === 'offer') {
+      const mine = V.pcs.get(from);
+      if (mine && mine.signalingState === 'have-local-offer' && S.uid < from) return;   // 동시에 걸었을 땐 uid가 작은 쪽의 연결을 유지
+      closePeer(from); const pc = makePc(from);
+      await pc.setRemoteDescription(d.sdp); await flushIce(from, pc);
+      await pc.setLocalDescription(await pc.createAnswer()); sig(from, { sdp: pc.localDescription });
+    } else if (d.sdp && d.sdp.type === 'answer') {
+      const pc = V.pcs.get(from); if (pc && pc.signalingState === 'have-local-offer') { await pc.setRemoteDescription(d.sdp); await flushIce(from, pc); }
+    } else if (d.candidate) {
+      const pc = V.pcs.get(from);
+      if (pc && pc.remoteDescription) await pc.addIceCandidate(d.candidate); else V.pending.set(from, [...(V.pending.get(from) || []), d.candidate]);
+    }
+  } catch {}
+}
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+{
+  "name": "web-cinema",
+  "version": "1.0.0",
+  "description": "웹 영화관 - 실시간 멀티플레이 영상 동시 시청 + 채팅",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test/smoke.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "license": "MIT",
+  "keywords": [
+    "watch-party",
+    "websocket",
+    "webrtc",
+    "video-sync",
+    "cinema"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/YOUR_NAME/web-cinema.git"
+  },
+  "private": true
+}
