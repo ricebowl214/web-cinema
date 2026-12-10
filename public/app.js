@@ -5,7 +5,7 @@
   ['conn', 'toasts', 'lobby', 'room', 'nick', 'roomNameInput', 'createBtn', 'codeInput', 'joinBtn', 'roomList', 'roomEmpty', 'roomCount',
     'leaveBtn', 'roomTitle', 'roomCode', 'inviteBtn', 'screenWrap', 'video', 'ovEmpty', 'emptyText', 'emptyPick', 'ovUpload', 'upTitle',
     'upBar', 'upInfo', 'upCancel', 'ovTap', 'ovBuffer', 'ovEnd', 'nowName', 'pickBtn', 'gbar', 'gTime', 'gDur', 'gPos', 'gBuf', 'gMute',
-    'gFull', 'fileInput', 'users', 'msgs', 'chatForm', 'chatInput', 'sendBtn', 'voiceBtn'].forEach((id) => (el[id] = $(id)));
+    'gFull', 'volVideo', 'volVideoOut', 'volVideoIcon', 'volVoice', 'volVoiceOut', 'volVoiceIcon', 'fileInput', 'users', 'msgs', 'chatForm', 'chatInput', 'sendBtn', 'voiceBtn'].forEach((id) => (el[id] = $(id)));
   const v = el.video;
 
   const S = {
@@ -440,7 +440,41 @@
     toast('이 기기에서 영상을 재생할 수 없어요. (지원하지 않는 형식이거나 전송이 중단됐어요)', 'error');
   });
 
-  el.gMute.onclick = () => { v.muted = !v.muted; el.gMute.textContent = v.muted ? '🔇' : '🔊'; };
+  /* ---------------------------- 소리 크기 조절 ---------------------------- */
+  const loadVol = (k) => { try { const n = Number(localStorage.getItem(k)); return localStorage.getItem(k) === null || !isFinite(n) ? 100 : Math.min(100, Math.max(0, n)); } catch { return 100; } };
+  const saveVol = (k, n) => { try { localStorage.setItem(k, String(n)); } catch {} };
+  const icon = (n, on) => (n === 0 ? '🔇' : on);
+  const VOL = { video: loadVol('wc_vol_video'), voice: loadVol('wc_vol_voice') };
+
+  function applyVideoVol() {
+    v.volume = VOL.video / 100;
+    el.volVideo.value = VOL.video;
+    el.volVideoOut.textContent = VOL.video;
+    el.volVideoIcon.textContent = icon(VOL.video, '🎬');
+    el.gMute.textContent = v.muted || VOL.video === 0 ? '🔇' : '🔊';
+  }
+  function applyVoiceVol() {
+    for (const a of V.audios.values()) a.volume = VOL.voice / 100;
+    el.volVoice.value = VOL.voice;
+    el.volVoiceOut.textContent = VOL.voice;
+    el.volVoiceIcon.textContent = icon(VOL.voice, '🎙');
+  }
+  el.volVideo.addEventListener('input', () => {
+    VOL.video = Number(el.volVideo.value);
+    if (VOL.video > 0) v.muted = false;
+    saveVol('wc_vol_video', VOL.video);
+    applyVideoVol();
+  });
+  el.volVoice.addEventListener('input', () => {
+    VOL.voice = Number(el.volVoice.value);
+    saveVol('wc_vol_voice', VOL.voice);
+    applyVoiceVol();
+  });
+  el.gMute.onclick = () => {
+    if (VOL.video === 0) { VOL.video = 100; v.muted = false; saveVol('wc_vol_video', VOL.video); }
+    else v.muted = !v.muted;
+    applyVideoVol();
+  };
   el.gFull.onclick = () => {
     const w = el.screenWrap;
     if (document.fullscreenElement) return document.exitFullscreen();
@@ -463,6 +497,7 @@
   /* ----------------------------- 음성채팅 ----------------------------- */
   // 마이크 권한은 음성 버튼을 눌렀을 때만 요청해요. (방 안 음성 참가자끼리 P2P 연결)
   const V = { on: false, stream: null, pcs: new Map(), pending: new Map(), audios: new Map(), muted: false, init: false };
+  applyVideoVol(); applyVoiceVol();
   S.voice = new Map();
   const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }] };
 
@@ -523,6 +558,7 @@
     pc.ontrack = (e) => {
       let a = V.audios.get(id);
       if (!a) { a = document.createElement('audio'); a.autoplay = true; a.setAttribute('playsinline', ''); document.body.appendChild(a); V.audios.set(id, a); }
+      a.volume = VOL.voice / 100;
       a.srcObject = e.streams[0];
       a.play().catch(() => {});
     };

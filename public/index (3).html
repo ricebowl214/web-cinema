@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#04050b">
+<title>웹 영화관</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E🎬%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="conn" class="conn hidden" role="status">연결이 끊겼어요. 다시 연결하는 중… (탭하면 닫혀요)</div>
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<!-- 로비 -->
+<section id="lobby" class="screen">
+  <div class="lobby-scroll">
+    <header class="hero">
+      <div class="marquee" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h1>웹 영화관</h1>
+      <p>각자 다른 곳에서, 같은 장면을 같은 순간에.</p>
+    </header>
+
+    <div class="lobby-grid">
+      <div class="card">
+        <h2>내 닉네임</h2>
+        <input id="nick" type="text" maxlength="12" autocomplete="off" placeholder="닉네임 (최대 12자)">
+      </div>
+
+      <div class="card">
+        <h2>방 만들기</h2>
+        <input id="roomNameInput" type="text" maxlength="24" autocomplete="off" placeholder="방 이름 (비워 두면 자동 생성)">
+        <button id="createBtn" class="btn primary">방 만들고 방장 되기</button>
+      </div>
+
+      <div class="card">
+        <h2>방 코드로 입장</h2>
+        <div class="row">
+          <input id="codeInput" type="text" maxlength="6" autocomplete="off" autocapitalize="characters" placeholder="코드 5자리" class="code">
+          <button id="joinBtn" class="btn primary">입장</button>
+        </div>
+      </div>
+
+      <div class="card wide">
+        <h2>지금 열린 방 <span id="roomCount" class="muted"></span></h2>
+        <ul id="roomList" class="rooms"></ul>
+        <p id="roomEmpty" class="empty">열린 방이 없어요. 첫 번째 방을 만들어 보세요.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 영화관 방 -->
+<section id="room" class="screen hidden">
+  <header class="topbar">
+    <button id="leaveBtn" class="btn ghost sm" aria-label="방 나가기">← 나가기</button>
+    <div class="title">
+      <h2 id="roomTitle"></h2>
+      <div class="codeline">코드 <b id="roomCode"></b>
+        <button id="inviteBtn" class="link">초대</button></div>
+    </div>
+  </header>
+
+  <div class="room-body">
+    <div class="stage">
+      <div id="screenWrap" class="screen-wrap">
+        <video id="video" playsinline webkit-playsinline preload="auto" disablePictureInPicture controlsList="nodownload noplaybackrate"></video>
+
+        <div id="ovEmpty" class="ov">
+          <div class="reel" aria-hidden="true"></div>
+          <p id="emptyText">방장이 영상을 고르는 중이에요…</p>
+          <button id="emptyPick" class="btn primary hidden">영상 선택하기</button>
+        </div>
+
+        <div id="ovUpload" class="ov hidden">
+          <p id="upTitle">영상 올리는 중</p>
+          <div class="bar big"><i id="upBar"></i></div>
+          <p id="upInfo" class="muted"></p>
+          <button id="upCancel" class="btn ghost sm hidden">취소</button>
+        </div>
+
+        <div id="ovTap" class="ov tap hidden">
+          <div class="play-circle">▶</div>
+          <p>화면을 탭하면 함께 시청이 시작돼요</p>
+        </div>
+
+        <div id="ovBuffer" class="ov spin hidden"><div class="spinner"></div></div>
+
+        <div id="ovEnd" class="ov hidden">
+          <p class="big">상영이 끝났어요</p>
+          <p class="muted">방장이 다시 재생하면 함께 볼 수 있어요.</p>
+        </div>
+      </div>
+
+      <div class="nowbar">
+        <span id="nowName" class="now">상영 중인 영상이 없어요</span>
+        <button id="pickBtn" class="btn primary sm hidden">영상 선택</button>
+      </div>
+
+      <div id="gbar" class="gbar hidden">
+        <span id="gTime" class="time">0:00</span>
+        <div class="bar seek"><i id="gBuf" class="buf"></i><i id="gPos"></i></div>
+        <span id="gDur" class="time">0:00</span>
+        <button id="gMute" class="icon" aria-label="소리 켜기/끄기">🔊</button>
+        <button id="gFull" class="icon" aria-label="전체 화면">⛶</button>
+      </div>
+      <div class="vols">
+        <label class="vol"><span class="vi" id="volVideoIcon">🎬</span><span class="vl">영상</span><input id="volVideo" type="range" min="0" max="100" value="100" aria-label="영상 소리 크기"><output id="volVideoOut">100</output></label>
+        <label class="vol"><span class="vi" id="volVoiceIcon">🎙</span><span class="vl">음성</span><input id="volVoice" type="range" min="0" max="100" value="100" aria-label="음성채팅 소리 크기"><output id="volVoiceOut">100</output></label>
+      </div>
+      <input id="fileInput" type="file" accept="video/*,.mp4,.m4v,.mov,.webm,.mkv" hidden>
+    </div>
+
+    <aside class="side">
+      <div class="users" id="users"></div>
+      <div class="chat">
+        <ul id="msgs" class="msgs"></ul>
+        <form id="chatForm" class="chat-form" autocomplete="off">
+          <button id="voiceBtn" class="voice-toggle" type="button" role="switch" aria-checked="false" aria-label="음성채팅 켜기/끄기"><span class="dot"></span><span id="voiceLbl">음성 OFF</span></button>
+          <input id="chatInput" type="text" maxlength="300" placeholder="메시지를 입력하세요" enterkeyhint="send">
+          <button id="sendBtn" class="btn primary" type="submit">전송</button>
+        </form>
+      </div>
+    </aside>
+  </div>
+</section>
+
+<script src="app.js"></script>
+</body>
+</html>
